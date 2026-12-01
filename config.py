@@ -26186,13 +26186,24 @@ def _validate_config():
         _emit_config_error(ratelimit_error)
         had_error = True
 
-    if _is_insecure_secret(os.environ.get("LRTMP2_API_TOKEN")):
+    token = os.environ.get("LRTMP2_API_TOKEN")
+    if _is_insecure_secret(token):
         _emit_config_error(
             "LRTMP2_API_TOKEN is not set or uses the placeholder. "
             "Set the same token in librtmp2-server and panel (via LRTMP2_API_TOKEN env "
             "or the value stored in the server's SQLite database)."
         )
         had_error = True
+    elif len(token.strip()) < _MIN_SECRET_KEY_LEN:
+        message = (
+            "LRTMP2_API_TOKEN is shorter than 32 characters. Rotate it to a strong "
+            "token; set PANEL_STRICT_API_TOKEN=1 to reject short tokens at startup."
+        )
+        if _bool(os.environ.get("PANEL_STRICT_API_TOKEN"), False):
+            _emit_config_error(message)
+            had_error = True
+        else:
+            _emit_config_warning(message)
 
     trusted_proxy_count = _parse_positive_int(
         os.environ.get("TRUSTED_PROXY_COUNT"),

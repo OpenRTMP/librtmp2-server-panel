@@ -9,7 +9,16 @@ import threading
 from functools import wraps
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask import (
+    Flask,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_limiter import Limiter
 from flask_limiter.constants import ExemptionScope
 from flask_limiter.util import get_remote_address
@@ -48,6 +57,15 @@ CLUSTER_TEMPLATE = "cluster.html"
 INDEX_HTML = "index.html"
 CREATE_STREAM_HTML = "create_stream.html"
 LOGIN_HTML = "login.html"
+LOGIN_PATH = "/login"
+# Double-submit CSRF for the login form: the token lives in this cookie and in
+# the form, so GET /login never has to write the Flask session (which is
+# SameSite=Strict and absent on a cross-site top-level navigation).
+LOGIN_CSRF_COOKIE = "login_csrf"
+LOGIN_CSRF_MAX_AGE = 3600
+# Shape of a `secrets.token_urlsafe(32)` value, used to reject a forged or
+# truncated cookie before it is compared or echoed into the form.
+LOGIN_CSRF_TOKEN_PATTERN = r"[A-Za-z0-9_-]{32,128}"
 ERR_INVALID_STREAM_ID = "Invalid stream ID"
 # Site-wide Flask-Limiter budget. Kept as one constant so the stats route's
 # unauthenticated fallback cannot drift from the Limiter default.
@@ -353,6 +371,8 @@ def _configure_security_defaults(app):
 
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
+        # Keep the session Strict: the login form uses a double-submit CSRF
+        # cookie instead, so GET /login never needs to write the session.
         SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=app.config["SESSION_COOKIE_SECURE"],
         PERMANENT_SESSION_LIFETIME=app.config["SESSION_LIFETIME"],
@@ -702,7 +722,57 @@ class _PanelRuntime:
             return players[0].get("play_key") or ""
         return stream.get("play_key", "") or ""
 
+    def _login_page(self, error=None, status=200):
+        """Render the login form with a double-submit CSRF token.
+
+        The token is stored in its own cookie instead of the Flask session, so
+        a cookieless GET /login cannot mint a new session cookie and replace a
+        live operator session (the session cookie stays SameSite=Strict).
+        An existing token is reused so two login tabs do not invalidate each
+        other's form.
+        """
+        token = request.cookies.get(LOGIN_CSRF_COOKIE, "")
+        if re.fullmatch(LOGIN_CSRF_TOKEN_PATTERN, token):
+            set_token = False
+        else:
+            token = secrets.token_urlsafe(32)
+            set_token = True
+        response = make_response(
+            render_template(LOGIN_HTML, error=error, login_csrf_token=token),
+            status,
+        )
+        if set_token:
+            response.set_cookie(
+                LOGIN_CSRF_COOKIE,
+                token,
+                max_age=LOGIN_CSRF_MAX_AGE,
+                httponly=True,
+                secure=self.app.config["SESSION_COOKIE_SECURE"],
+                samesite="Strict",
+                path=LOGIN_PATH,
+            )
+        return response
+
+    def _login_csrf_is_valid(self):
+        if not self.app.config.get("WTF_CSRF_ENABLED", True):
+            return True
+        submitted = request.form.get("csrf_token", "")
+        stored = request.cookies.get(LOGIN_CSRF_COOKIE, "")
+        if not (
+            re.fullmatch(LOGIN_CSRF_TOKEN_PATTERN, submitted)
+            and re.fullmatch(LOGIN_CSRF_TOKEN_PATTERN, stored)
+        ):
+            return False
+        return hmac.compare_digest(submitted, stored)
+
     def login(self):
+        if request.method == "POST" and not self._login_csrf_is_valid():
+            # Still counted by the login POST rate-limit hook, which runs in
+            # before_request before this view.
+            return self._login_page(
+                "The login form expired. Please try again.", status=400
+            )
+
         error = None
         if request.method == "POST":
             username = request.form.get("username", "")
@@ -718,7 +788,7 @@ class _PanelRuntime:
                 return self._complete_login(client_ip)
             self.app.logger.warning("Login failed (invalid credentials) from %s", client_ip)
             error = "Invalid credentials"
-        return render_template(LOGIN_HTML, error=error)
+        return self._login_page(error)
 
     def _complete_login(self, client_ip):
         try:
@@ -726,9 +796,11 @@ class _PanelRuntime:
         except SessionBackendUnavailable:
             self.app.logger.exception("Session backend unavailable during login")
             error = "Authentication service temporarily unavailable. Please try again."
-            return render_template(LOGIN_HTML, error=error), 503
+            return self._login_page(error, status=503)
         self.app.logger.info("Login succeeded from %s", client_ip)
-        return redirect(url_for("index"))
+        response = redirect(url_for("index"))
+        response.delete_cookie(LOGIN_CSRF_COOKIE, path=LOGIN_PATH)
+        return response
 
     def handle_csrf_error(self, error):
         """Answer a rejected form (expired session, stale page) with a usable page.
@@ -738,7 +810,7 @@ class _PanelRuntime:
         """
         if request.endpoint == "login":
             message = "The login form expired. Please try again."
-            return render_template(LOGIN_HTML, error=message), 400
+            return self._login_page(message, status=400)
         if not self._csrf_session_still_valid():
             # The dashboard would bounce to /login, which drops a queued flash
             # message, so answer with the login page and the reason directly.
@@ -746,7 +818,7 @@ class _PanelRuntime:
                 "Your session expired, so nothing was changed. "
                 "Please sign in again."
             )
-            return render_template(LOGIN_HTML, error=message), 400
+            return self._login_page(message, status=400)
         session["flash_error"] = (
             "The form expired or was invalid, so nothing was changed. "
             "Please try again."
@@ -1334,7 +1406,7 @@ class _PanelRuntime:
 
     def _register_routes(self):
         self.app.add_url_rule(
-            "/login",
+            LOGIN_PATH,
             endpoint="login",
             view_func=self.login,
             methods=["GET", "POST"],
@@ -1428,8 +1500,11 @@ def create_app():
     app.jinja_env.globals["is_usable_id"] = _is_usable_id
     runtime = _PanelRuntime(app)
     runtime._register_login_rate_limit()
-    CSRFProtect(app)
+    csrf = CSRFProtect(app)
     runtime.register_post_csrf()
+    # The login form uses a double-submit cookie (see `_login_page`); exempt
+    # only that view, every other form keeps Flask-WTF session CSRF.
+    app.view_functions["login"] = csrf.exempt(app.view_functions["login"])  # NOSONAR - double-submit token is validated in `_login_csrf_is_valid`
     return app
 
 

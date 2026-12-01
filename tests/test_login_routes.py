@@ -413,6 +413,89 @@ def test_create_app_applies_session_cookie_secure_from_config(monkeypatch):
         assert application.config["SESSION_COOKIE_SECURE"] is True
 
 
+def test_login_csrf_token_is_reused_across_tabs():
+    with patch("app.Lrtmp2Client"):
+        import app as app_module
+
+        application = app_module.create_app()
+        configure_testing_app(application)
+        client = application.test_client()
+
+        first = client.get("/login").get_data(as_text=True)
+        second_response = client.get("/login")
+        second = second_response.get_data(as_text=True)
+        first_token = re.search(r'name="csrf_token" value="([^"]+)"', first).group(1)
+        second_token = re.search(r'name="csrf_token" value="([^"]+)"', second).group(1)
+        assert first_token == second_token
+        assert len(first_token) >= 32
+        assert not any(
+            cookie.startswith("login_csrf=")
+            for cookie in second_response.headers.getlist("Set-Cookie")
+        )
+
+
+def test_login_rejects_non_ascii_csrf_token():
+    with patch("app.Lrtmp2Client"):
+        import app as app_module
+
+        application = app_module.create_app()
+        application.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
+        client = application.test_client()
+
+        client.get("/login")
+        response = client.post(
+            "/login",
+            data={
+                "csrf_token": "é",
+                "username": "admin",
+                "password": os.environ["PASSWORD"],
+            },
+        )
+        assert response.status_code == 400
+
+
+def test_login_form_always_posts_to_login():
+    with patch("app.Lrtmp2Client"):
+        import app as app_module
+
+        application = app_module.create_app()
+        configure_testing_app(application)
+        page = application.test_client().get("/login").get_data(as_text=True)
+
+    assert 'action="/login"' in page
+
+
+def test_login_get_does_not_create_a_session_cookie():
+    with patch("app.Lrtmp2Client"):
+        import app as app_module
+
+        application = app_module.create_app()
+        configure_testing_app(application)
+
+        # A cookieless cross-site navigation must only receive the login CSRF
+        # cookie, never a fresh Flask session.
+        cookieless = application.test_client()
+        response = cookieless.get("/login")
+        assert response.status_code == 200
+        set_cookies = response.headers.getlist("Set-Cookie")
+        assert not any(cookie.startswith("session=") for cookie in set_cookies)
+        assert any(cookie.startswith("login_csrf=") for cookie in set_cookies)
+
+        client = application.test_client()
+        client.post(
+            "/login",
+            data={"username": "admin", "password": os.environ["PASSWORD"]},
+        )
+        with client.session_transaction() as sess:
+            token_before = sess["session_token"]
+
+        response = client.get("/login")
+        assert response.status_code == 200
+        with client.session_transaction() as sess:
+            assert sess["session_token"] == token_before
+        assert application.config["SESSION_COOKIE_SAMESITE"] == "Strict"
+
+
 def test_logout_clears_session(login_required_app):
     client = login_required_app
     client.post(

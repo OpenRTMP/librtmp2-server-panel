@@ -8,7 +8,7 @@ from flask_test_utils import configure_testing_app
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-ci-validation-only-32chars")
 os.environ.setdefault("PASSWORD", "test-password-for-ci-only")
-os.environ.setdefault("LRTMP2_API_TOKEN", "test-api-token-for-ci-only")
+os.environ.setdefault("LRTMP2_API_TOKEN", "test-api-token-for-ci-only-0123456789")
 os.environ["RATELIMIT_STORAGE_URI"] = "memory://"
 
 
@@ -81,6 +81,12 @@ def test_development_compose_uses_lowercase_registry_paths():
     assert "ghcr.io/OpenRTMP" not in compose
     assert "ghcr.io/openrtmp/librtmp2-server-panel:latest" in compose
     assert "ghcr.io/openrtmp/librtmp2-server:latest" in compose
+
+
+def test_panel_compose_files_forward_strict_token_mode():
+    for name in ("docker-compose.yml", "compose.quickstart.yml"):
+        compose = (ROOT / name).read_text(encoding="utf-8")
+        assert "PANEL_STRICT_API_TOKEN" in compose, name
 
 
 def test_manual_release_validates_and_pins_the_selected_source_commit():

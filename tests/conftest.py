@@ -7,7 +7,7 @@ from flask_test_utils import configure_testing_app
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-ci-validation-only-32chars")
 os.environ.setdefault("PASSWORD", "test-password-for-ci-only")
-os.environ.setdefault("LRTMP2_API_TOKEN", "test-api-token-for-ci-only")
+os.environ.setdefault("LRTMP2_API_TOKEN", "test-api-token-for-ci-only-0123456789")
 os.environ["USERNAME"] = "admin"
 os.environ["PASSWORD"] = "test-password-for-ci-only"
 

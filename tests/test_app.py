@@ -9,7 +9,7 @@ from flask_test_utils import configure_testing_app
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-ci-validation-only-32chars")
 os.environ.setdefault("PASSWORD", "test-password-for-ci-only")
-os.environ.setdefault("LRTMP2_API_TOKEN", "test-api-token-for-ci-only")
+os.environ.setdefault("LRTMP2_API_TOKEN", "test-api-token-for-ci-only-0123456789")
 # Force panel login credentials for isolated tests (override host .env).
 os.environ["USERNAME"] = "admin"
 os.environ["PASSWORD"] = "test-password-for-ci-only"
@@ -153,6 +153,40 @@ def test_config_rejects_env_example_placeholders(monkeypatch):
             assert exc.value.code == 1
         finally:
             _forget_config_module()
+
+
+def test_config_warns_for_short_api_token(monkeypatch, capsys):
+    monkeypatch.setenv("SECRET_KEY", "valid-test-secret-key-for-short-api-token")
+    monkeypatch.setenv("PASSWORD", "valid-test-password-for-short-api-token")
+    monkeypatch.setenv("LRTMP2_API_TOKEN", "short-token")
+    monkeypatch.setenv("REQUIRE_LOGIN", "true")
+    monkeypatch.delenv("PANEL_STRICT_API_TOKEN", raising=False)
+
+    _forget_config_module()
+    try:
+        importlib.import_module("config")
+        stderr = capsys.readouterr().err
+        assert "CONFIG WARNING" in stderr
+        assert "shorter than 32 characters" in stderr
+    finally:
+        _forget_config_module()
+
+
+def test_config_rejects_short_api_token_in_strict_mode(monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "valid-test-secret-key-for-short-api-token")
+    monkeypatch.setenv("PASSWORD", "valid-test-password-for-short-api-token")
+    monkeypatch.setenv("LRTMP2_API_TOKEN", "short-token")
+    monkeypatch.setenv("REQUIRE_LOGIN", "true")
+    monkeypatch.setenv("PANEL_STRICT_API_TOKEN", "1")
+
+    _forget_config_module()
+    try:
+        with pytest.raises(SystemExit) as exc:
+            importlib.import_module("config")
+        assert exc.value.code == 1
+    finally:
+        _forget_config_module()
+        monkeypatch.delenv("PANEL_STRICT_API_TOKEN", raising=False)
 
 
 def test_config_rejects_insecure_defaults_case_insensitive(monkeypatch):

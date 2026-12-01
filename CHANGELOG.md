@@ -13,7 +13,18 @@ only begin at a future `1.0.0`.
 
 ## [Unreleased]
 
+## [0.1.18] — 2026-12-01
+
 ### Security
+- A short `LRTMP2_API_TOKEN` is now reported with a loud startup warning;
+  `PANEL_STRICT_API_TOKEN=1` turns that into a hard startup failure. Existing
+  deployments keep starting without a config change.
+- `GET /login` no longer writes the Flask session. The login form uses a
+  double-submit CSRF cookie, so the session cookie can stay `SameSite=Strict`
+  and a cookieless cross-site navigation cannot replace a live session. The
+  form always posts to `/login`, including when it is rendered as a CSRF
+  recovery page. The cookie is reused across tabs, and both Compose files
+  forward `PANEL_STRICT_API_TOKEN`.
 - The bind probe resolves a helper that writes `bind` through a passed module
   namespace (`configure(globals())`) or a namespace alias, so the entrypoint no
   longer overrides an operator's loopback bind with its own `0.0.0.0:8000`.
@@ -649,7 +660,8 @@ First tagged pre-release.
 ### Planned
 - Further UI polish once user feedback comes in from the first release
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.17...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.18...HEAD
+[0.1.18]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.14...v0.1.15

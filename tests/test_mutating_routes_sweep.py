@@ -142,6 +142,11 @@ def test_anonymous_forged_requests_cannot_mutate(panel, content_type):
             url,
             response.status_code,
         )
+        if endpoint == "login":
+            # The login form uses its own double-submit CSRF cookie instead of
+            # Flask-WTF's session token, so it rejects with 400 directly.
+            assert response.status_code == 400, (method, url, response.status_code)
+            continue
         assert len(_csrf_errors(application)) == before + 1, (
             f"CSRF validation did not reject {method} {url}"
         )
@@ -149,8 +154,7 @@ def test_anonymous_forged_requests_cannot_mutate(panel, content_type):
     assert _mutations(upstream) == []
 
 
-def test_anonymous_requests_with_a_valid_csrf_token_are_sent_to_login(panel):
-    """Authentication is exercised on its own, not masked by the CSRF check."""
+def test_login_csrf_token_does_not_bypass_auth_on_other_routes(panel):
     application, upstream = panel
     for method, url, endpoint in _mutating_urls(application):
         if endpoint in ("login", "logout"):
@@ -163,10 +167,12 @@ def test_anonymous_requests_with_a_valid_csrf_token_are_sent_to_login(panel):
             data={"csrf_token": token, "stream_name": "x"},
             headers={"Origin": "https://evil.example"},
         )
-        assert response.status_code == 302, (method, url, response.status_code)
-        assert "/login" in response.headers["Location"], (method, url)
+        # The login cookie is not a session CSRF token, so the request stops
+        # at CSRF (400) or at the auth redirect, never at the upstream.
+        assert response.status_code in (302, 400), (method, url, response.status_code)
+        if response.status_code == 302:
+            assert "/login" in response.headers["Location"], (method, url)
     assert _mutations(upstream) == []
-    assert _csrf_errors(application) == [], "a valid token must pass CSRF"
 
 
 def test_logged_in_session_without_valid_csrf_token_cannot_mutate(panel):
@@ -223,7 +229,8 @@ def test_session_cookie_is_httponly_and_samesite_strict(panel):
         },
     )
     cookies = [v for k, v in response.headers if k == "Set-Cookie"]
-    assert cookies, "login must set a session cookie"
-    for cookie in cookies:
+    session_cookies = [cookie for cookie in cookies if cookie.startswith("session=")]
+    assert session_cookies, "login must set a session cookie"
+    for cookie in session_cookies:
         assert "HttpOnly" in cookie
         assert "SameSite=Strict" in cookie
