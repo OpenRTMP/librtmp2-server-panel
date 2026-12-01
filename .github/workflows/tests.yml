@@ -28,14 +28,14 @@ jobs:
         env:
           SECRET_KEY: test-secret-key-for-ci-validation-only-32chars
           PASSWORD: test-password-for-ci-only
-          LRTMP2_API_TOKEN: test-api-token-for-ci-only
+          LRTMP2_API_TOKEN: test-api-token-for-ci-only-0123456789
         run: python -c "from config import Config; print('Config OK')"
 
       - name: Run tests
         env:
           SECRET_KEY: test-secret-key-for-ci-validation-only-32chars
           PASSWORD: test-password-for-ci-only
-          LRTMP2_API_TOKEN: test-api-token-for-ci-only
+          LRTMP2_API_TOKEN: test-api-token-for-ci-only-0123456789
         run: python -m pytest -q --tb=short -m "not integration"
 
       - name: Validate frontend JavaScript

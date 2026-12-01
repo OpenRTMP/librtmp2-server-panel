@@ -70,7 +70,7 @@ For an internet-facing deployment, replace `localhost` with the public hostname,
 
 ## API token behavior
 
-`LRTMP2_API_TOKEN` is shared by the panel and server. On the server's first startup, the process environment value is stored in SQLite. If no value is supplied, the server generates a token and prints it once to its logs.
+`LRTMP2_API_TOKEN` is shared by the panel and server. On the server's first startup, the process environment value is stored in SQLite. If no value is supplied, the server generates a token and prints it once to its logs. The panel warns when the token is shorter than 32 characters; set `PANEL_STRICT_API_TOKEN=1` to reject short tokens at startup.
 
 The server intentionally does not read this secret from its normal server `.env` configuration file. Docker Compose passes it as a real process environment variable. After the database has been initialized, changing only the Compose `.env` value does not automatically rotate the token stored in SQLite.
 
@@ -83,6 +83,7 @@ Copy `.env.example` to `.env` for a manual setup and adjust:
 | `LRTMP2_API_URL` | Internal/server-side base URL of librtmp2-server | Yes outside the quickstart stack |
 | `LRTMP2_STATS_URL` | Browser-reachable API URL used in copied stats links | No |
 | `LRTMP2_API_TOKEN` | Shared bearer token seeded into the server on first startup | Yes |
+| `PANEL_STRICT_API_TOKEN` | Reject an `LRTMP2_API_TOKEN` shorter than 32 characters at startup; default is a warning | No |
 | `LRTMP2_DOMAIN` | Public host/IP clients use for RTMP URLs; IPv6 literals are bracketed automatically | Yes |
 | `LRTMP2_RTMP_PORT` | Public RTMP port, default `1935` | No |
 | `LRTMP2_RTMPS_PORT` | Public RTMPS port, default `1936` | No |
