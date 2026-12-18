@@ -311,7 +311,13 @@ def _configure_logging(app):
 
 def _api_url_for_log(url):
     """Drop any userinfo from the API URL before it is logged."""
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        # A malformed URL (e.g. an unterminated IPv6 bracket) must not stop
+        # the panel from starting. The value is not echoed: it may embed
+        # credentials.
+        return "<invalid LRTMP2_API_URL>"
     host = parts.hostname or ""
     if ":" in host:
         host = f"[{host}]"

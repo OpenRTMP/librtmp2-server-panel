@@ -130,6 +130,9 @@ def test_404_is_quiet_only_for_the_idempotent_deletes(caplog, call, ok_404_expec
         ("http://user:pw@api.test:8080/base", "http://api.test:8080/base"),
         ("http://[::1]:8080", "http://[::1]:8080"),
         ("http://api.test:99999", "http://api.test"),
+        # urlsplit itself rejects an unterminated IPv6 bracket; the startup
+        # log must not crash on it (and must not echo the value).
+        ("http://[::1", "<invalid LRTMP2_API_URL>"),
     ],
 )
 def test_api_url_for_log_drops_userinfo_and_survives_bad_ports(url, expected):
