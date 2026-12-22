@@ -13,6 +13,22 @@ only begin at a future `1.0.0`.
 
 ## [Unreleased]
 
+## [0.1.19] — 2026-12-22
+
+### Fixed
+- Startup no longer crashes when `LRTMP2_API_URL` cannot be parsed, for
+  example an unterminated IPv6 bracket: `urlsplit()` raises `ValueError`, and
+  the logging setup called it outside the guarded path, so importing the app
+  failed. The log line now prints `<invalid LRTMP2_API_URL>` instead of the
+  value, which may embed credentials.
+
+### Changed
+- Release version `0.1.18` → `0.1.19`.
+- Dependency updates: idna 3.22, redis 8.2.1, urllib3 2.8.1 in the runtime and
+  pinned dev requirements.
+- CI only: `softprops/action-gh-release` 3.0.6, and Renovate/Dependabot now
+  use the shared OpenRTMP policy preset.
+
 ## [0.1.18] — 2026-12-01
 
 ### Security
@@ -660,7 +676,8 @@ First tagged pre-release.
 ### Planned
 - Further UI polish once user feedback comes in from the first release
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.18...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.19...HEAD
+[0.1.19]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.15...v0.1.16
