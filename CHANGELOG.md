@@ -15,8 +15,8 @@ only begin at a future `1.0.0`.
 
 ### Added
 - More automated tests: the Docker image is used in a real browser against a
-  live server (`tests/browser_check.py`), the tests also run on Python 3.12 to
-  3.14, locked dependencies are audited daily, and workflows and Compose files
+  live server (`tests/browser_check.py`), the tests run on Python 3.12 to
+  3.15, locked dependencies are audited daily, and workflows and Compose files
   are checked.
 
 ### Fixed

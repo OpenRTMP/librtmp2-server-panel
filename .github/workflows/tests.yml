@@ -13,8 +13,13 @@ permissions:
 
 jobs:
   test:
-    name: test
+    name: test (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # From the oldest version README.md promises to the Docker image's.
+        python: ['3.12', '3.13', '3.14', '3.15']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,7 +28,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.15'
+          python-version: ${{ matrix.python }}
 
       - name: Install dependencies
         run: "pip install --only-binary=:all: --require-hashes -r requirements-dev.txt"
@@ -44,35 +49,6 @@ jobs:
 
       - name: Validate frontend JavaScript
         run: node --check static/js/scripts.js
-
-  # The Docker image and the job above use the newest version; README.md
-  # promises these for a local installation.
-  python-versions:
-    name: test (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.12', '3.13', '3.14']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-
-      - name: Install dependencies
-        run: "pip install --only-binary=:all: --require-hashes -r requirements-dev.txt"
-
-      - name: Run tests
-        env:
-          SECRET_KEY: test-secret-key-for-ci-validation-only-32chars
-          PASSWORD: test-password-for-ci-only
-          LRTMP2_API_TOKEN: test-api-token-for-ci-only-0123456789
-        run: python -m pytest -q --tb=short -m "not integration"
 
   audit:
     name: known vulnerabilities
