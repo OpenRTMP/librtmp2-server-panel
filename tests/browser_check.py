@@ -96,8 +96,9 @@ def check(page):
 
     step("delete the stream")
     panel.get_by_role("button", name="Delete Stream").click()
-    page.goto(f"{PANEL_URL}/")
-    expect(page.locator(".accordion-button", has_text=STREAM_ID)).to_have_count(0)
+    expect(page.locator(".accordion-button", has_text=STREAM_ID)).to_have_count(0, timeout=30_000)
+    # The list is also empty when the server could not be asked.
+    expect(page.locator(".alert-danger")).to_have_count(0)
 
     step("logout")
     page.get_by_role("button", name="Logout").click()
@@ -123,6 +124,8 @@ def main():
         page.on("dialog", lambda dialog: dialog.accept())
         try:
             check(page)
+            if errors:
+                raise SystemExit("The browser reported errors.")
         except BaseException:
             page.screenshot(path=SCREENSHOT, full_page=True)
             for error in errors:
@@ -130,8 +133,6 @@ def main():
             raise
         finally:
             browser.close()
-    if errors:
-        raise SystemExit("\n".join(errors))
     print("BROWSER OK")
 
 
