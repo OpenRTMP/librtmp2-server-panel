@@ -13,6 +13,17 @@ only begin at a future `1.0.0`.
 
 ## [Unreleased]
 
+### Added
+- More automated tests: the Docker image is used in a real browser against a
+  live server (`tests/browser_check.py`), the tests also run on Python 3.12 to
+  3.14, locked dependencies are audited daily, and workflows and Compose files
+  are checked.
+
+### Fixed
+- The README names Python 3.12 as the oldest version for a local installation.
+  The locked `redis` and `deprecated` releases no longer install on 3.10 and
+  3.11.
+
 ## [0.1.19] — 2026-12-22
 
 ### Fixed
