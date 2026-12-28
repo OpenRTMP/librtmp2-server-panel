@@ -4,13 +4,22 @@ on:
   push:
   pull_request:
 
+  schedule:
+    # Advisories appear without a change here.
+    - cron: "0 6 * * *"
+
 permissions:
   contents: read
 
 jobs:
   test:
-    name: test
+    name: test (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # From the oldest version README.md promises to the Docker image's.
+        python: ['3.12', '3.13', '3.14', '3.15']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -19,7 +28,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.15'
+          python-version: ${{ matrix.python }}
 
       - name: Install dependencies
         run: "pip install --only-binary=:all: --require-hashes -r requirements-dev.txt"
@@ -40,3 +49,62 @@ jobs:
 
       - name: Validate frontend JavaScript
         run: node --check static/js/scripts.js
+
+  audit:
+    name: known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+
+      - name: Audit the locked dependencies
+        env:
+          # renovate: datasource=pypi depName=pip-audit
+          PIP_AUDIT_VERSION: 2.10.1
+        run: |
+          pip install --only-binary :all: "pip-audit==$PIP_AUDIT_VERSION"
+          pip-audit --require-hashes --disable-pip -r requirements.txt
+          pip-audit --require-hashes --disable-pip -r requirements-dev.txt
+
+  lint:
+    name: workflows and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --proto '=https' --retry 5 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+
+      - name: Workflows
+        run: '"$RUNNER_TEMP/actionlint" -color -ignore SC2129'
+
+      - name: Shell scripts
+        run: shellcheck -S warning entrypoint.sh
+
+      - name: Compose files
+        env:
+          LRTMP2_API_TOKEN: placeholder
+          PASSWORD: placeholder
+          SECRET_KEY: placeholder
+          PANEL_PASSWORD: placeholder
+          PANEL_SECRET: placeholder
+        run: |
+          touch .env
+          for file in docker-compose.yml compose.quickstart.yml docker-compose.integration.yml; do
+            docker compose -f "$file" config --quiet
+          done
