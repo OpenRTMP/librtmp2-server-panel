@@ -13,11 +13,20 @@ only begin at a future `1.0.0`.
 
 ## [Unreleased]
 
+## [0.1.20] — 2026-12-28
+
 ### Added
 - More automated tests: the Docker image is used in a real browser against a
   live server (`tests/browser_check.py`), the tests run on Python 3.12 to
   3.15, locked dependencies are audited daily, and workflows and Compose files
   are checked.
+
+### Changed
+- Release version `0.1.19` → `0.1.20`.
+- Requirements recompiled for Python 3.12: the lockfile no longer carries the
+  3.10-only `async-timeout` or the duplicate `deprecated` marker, and the dev
+  dependency `pygments` is updated to 2.21.1.
+- CI only: `softprops/action-gh-release` 3.1.0, Renovate config inlined.
 
 ### Fixed
 - The README names Python 3.12 as the oldest version for a local installation.
@@ -687,7 +696,8 @@ First tagged pre-release.
 ### Planned
 - Further UI polish once user feedback comes in from the first release
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.16...v0.1.17
