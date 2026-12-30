@@ -22,7 +22,7 @@ def test_container_uses_threaded_gunicorn_for_long_running_deletes():
     # GUNICORN_CMD_ARGS or gunicorn.conf.py is not overridden by the image CMD.
     assert command == ["app:app"]
     entrypoint = (repository_root / "entrypoint.sh").read_text(encoding="utf-8")
-    assert "--worker-class gthread --threads 4 --timeout 450" in entrypoint
+    assert "--worker-class panel_worker.PanelWorker --threads 4 --timeout 450" in entrypoint
     match = re.search(r"--timeout\s+(\d+)", entrypoint)
     assert match is not None
     assert int(match.group(1)) >= DELETE_ROUTE_MIN_GUNICORN_TIMEOUT_SECONDS

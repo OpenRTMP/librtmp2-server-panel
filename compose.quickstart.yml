@@ -59,6 +59,10 @@ services:
       TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-0}
       TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
       TRUSTED_PROXY_CLIENT_IP_HEADER: ${TRUSTED_PROXY_CLIENT_IP_HEADER:-}
+      # Data protection: shorter IP addresses in the log and keys on the pages.
+      PRIVACY_MODE: ${PRIVACY_MODE:-}
+      LOG_IP: ${LOG_IP:-}
+      KEY_DISPLAY: ${KEY_DISPLAY:-}
     ports:
       - "8000:8000"
     networks:

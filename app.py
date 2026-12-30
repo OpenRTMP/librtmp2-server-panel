@@ -25,7 +25,13 @@ from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import Config, RATELIMIT_MEMORY_URI, client_ip_for_rate_limit
+from config import (
+    Config,
+    RATELIMIT_MEMORY_URI,
+    client_ip_for_rate_limit,
+    shorten_ip,
+    shorten_key,
+)
 from lrtmp2_client import (
     Lrtmp2ApiError,
     Lrtmp2Client,
@@ -76,7 +82,7 @@ ACCESS_KEY_HELP = (
     "underscores, or hyphens."
 )
 DIRECT_REMOTE_ADDR_KEY = "openrtmp.direct_remote_addr"
-# Gunicorn's default Docker CMD uses gthread with four threads. Each draining
+# The Docker image runs one worker with four threads. Each draining
 # delete can block a thread for up to DELETE_STREAM_DRAIN_WAIT_SECONDS (plus
 # one admin DELETE budget) while polling librtmp2-server — keep --timeout ≥
 # DELETE_ROUTE_MIN_GUNICORN_TIMEOUT_SECONDS. Cap concurrent drain operations so
@@ -332,10 +338,10 @@ def _api_url_for_log(url):
     return urlunsplit((parts.scheme, host, parts.path, "", ""))
 
 
-def _log_safe_ip(addr):
-    """Normalize a client address for logging; anything unparsable is masked."""
+def _log_safe_ip(addr, prefixes):
+    """Client address as LOG_IP wants it; anything unparsable is masked."""
     try:
-        return str(ipaddress.ip_address(addr))
+        return str(shorten_ip(ipaddress.ip_address(addr), prefixes))
     except (TypeError, ValueError):
         return "unknown"
 
@@ -466,6 +472,11 @@ class _PanelRuntime:
             trusted_networks=self.app.config["TRUSTED_PROXY_NETWORKS"],
             xff_header=request.headers.get("X-Forwarded-For", ""),
             proxy_client_ip=proxy_client_ip,
+        )
+
+    def _client_ip_for_log(self):
+        return _log_safe_ip(
+            self._rate_limit_remote_addr(), self.app.config["LOG_IP_PREFIXES"]
         )
 
     def _stats_rate_limit_key(self):
@@ -789,7 +800,7 @@ class _PanelRuntime:
             pass_ok = hmac.compare_digest(
                 password.encode("utf-8"), str(self.app.config["PASSWORD"]).encode("utf-8")
             )
-            client_ip = _log_safe_ip(self._rate_limit_remote_addr())
+            client_ip = self._client_ip_for_log()
             if user_ok and pass_ok:
                 return self._complete_login(client_ip)
             self.app.logger.warning("Login failed (invalid credentials) from %s", client_ip)
@@ -857,7 +868,7 @@ class _PanelRuntime:
             )
             return redirect(url_for("index"))
         session.clear()
-        self.app.logger.info("Logout from %s", _log_safe_ip(self._rate_limit_remote_addr()))
+        self.app.logger.info("Logout from %s", self._client_ip_for_log())
         return redirect(url_for("login"))
 
     def _validate_logout_session(self):
@@ -1504,6 +1515,11 @@ def create_app():
     _configure_security_defaults(app)
     # index.html skips the forms whose upstream id cannot fill a URL rule.
     app.jinja_env.globals["is_usable_id"] = _is_usable_id
+    app.jinja_env.filters["display_key"] = (
+        shorten_key
+        if app.config["KEY_DISPLAY"] == "short"
+        else lambda text, _key: text
+    )
     runtime = _PanelRuntime(app)
     runtime._register_login_rate_limit()
     csrf = CSRFProtect(app)
