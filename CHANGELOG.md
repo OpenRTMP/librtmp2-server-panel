@@ -12,6 +12,8 @@ project has no fixed version; semantic-versioning guarantees only begin at a fut
 
 ## [Unreleased]
 
+## [0.1.21] — 2026-12-31
+
 ### Added
 
 - `LOG_IP` shortens client addresses in the log to `100.100.100.0` or `100.100.0.0`, and
@@ -26,6 +28,8 @@ project has no fixed version; semantic-versioning guarantees only begin at a fut
   its worker count instead of analysing its configuration files and arguments.
 - Example values from Compose files are no longer accepted as `LRTMP2_API_TOKEN`, `PASSWORD` or
   `SECRET_KEY`.
+- Release version `0.1.20` → `0.1.21`.
+- CI only: Markdown files are formatted automatically, and `softprops/action-gh-release` is 3.1.1.
 
 ## [0.1.20] — 2026-12-28
 
@@ -700,7 +704,8 @@ First tagged pre-release.
 
 - Further UI polish once user feedback comes in from the first release
 
-[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.20...HEAD
+[Unreleased]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.21...HEAD
+[0.1.21]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/OpenRTMP/librtmp2-server-panel/compare/v0.1.17...v0.1.18
