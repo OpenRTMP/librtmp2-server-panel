@@ -443,6 +443,18 @@ def _ratelimit_storage_error():
     )
 
 
+def require_shared_ratelimit_storage():
+    """Stop the start when several workers would not share their storage.
+
+    The application checks this again: a Gunicorn config file may import this
+    module before the number of workers is known.
+    """
+    error = _ratelimit_storage_error()
+    if error:
+        _emit_config_error(error)
+        sys.exit(1)
+
+
 def _validate_config():
     """Fail fast on insecure or missing configuration at startup."""
     had_error = False
@@ -587,7 +599,8 @@ def shorten_key(text, key):
     """Replace ``key`` within ``text`` by its first eight and last four characters."""
     if not key:
         return text
-    return text.replace(key, f"{key[:8]}…{key[-4:]}")
+    key = str(key)
+    return str(text).replace(key, f"{key[:8]}…{key[-4:]}")
 
 
 class Config:

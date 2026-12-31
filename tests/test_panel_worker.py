@@ -2,10 +2,12 @@
 
 import os
 import re
+import selectors
 import socket
 import subprocess
 import sys
 import time
+from collections import OrderedDict
 from contextlib import closing
 from pathlib import Path
 
@@ -192,6 +194,34 @@ def test_a_form_reaches_the_application(panel):
     assert b"csrf" in answer.lower() or b"expired" in answer.lower(), answer[:500]
 
 
+def test_a_client_may_wait_for_100_continue(panel):
+    head = (
+        b"POST /login HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\n"
+        b"Content-Length: 3\r\nConnection: close\r\n\r\n"
+    )
+    with closing(_connect(panel, head)) as sock:
+        assert sock.recv(65536) == b"HTTP/1.1 100 Continue\r\n\r\n"
+        sock.sendall(b"a=b")
+        assert b"HTTP/1.1 400" in _read_all(sock)
+
+
+def test_an_event_of_a_dropped_connection_is_ignored():
+    from gunicorn.config import Config
+
+    worker = panel_worker.PanelWorker.__new__(panel_worker.PanelWorker)
+    worker.waiting = OrderedDict()
+    worker.nr_conns = 1
+    ours, theirs = socket.socketpair()
+    with closing(theirs), selectors.DefaultSelector() as worker.poller:
+        conn = panel_worker.PanelConn(Config(), ours, ("127.0.0.1", 1), ("127.0.0.1", 2))
+        worker.enqueue_req(conn)
+        theirs.sendall(b"GET /")
+        [(key, _)] = worker.poller.select(timeout=5)
+        worker._drop(conn)
+        key.data(key.fileobj)
+    assert worker.nr_conns == 0
+
+
 def test_chunked_bodies_are_refused(panel):
     request = b"POST /login HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n"
     with closing(_connect(panel, request)) as sock:
@@ -206,8 +236,16 @@ def test_chunked_bodies_are_refused(panel):
         ([], {"GUNICORN_CMD_ARGS": "--workers=2"}, None),
         ([], {"WEB_CONCURRENCY": "2"}, None),
         ([], {}, "import os\nworkers = 1 + len([os.getpid()])\n"),
+        ([], {}, "from config import Config\nworkers = 2\n"),
     ],
-    ids=["argument", "preload", "GUNICORN_CMD_ARGS", "WEB_CONCURRENCY", "config file"],
+    ids=[
+        "argument",
+        "preload",
+        "GUNICORN_CMD_ARGS",
+        "WEB_CONCURRENCY",
+        "config file",
+        "config file with the panel's config",
+    ],
 )
 def test_several_workers_need_a_shared_backend(tmp_path, args, env, config_file):
     if config_file:

@@ -29,6 +29,7 @@ from config import (
     Config,
     RATELIMIT_MEMORY_URI,
     client_ip_for_rate_limit,
+    require_shared_ratelimit_storage,
     shorten_ip,
     shorten_key,
 )
@@ -1501,6 +1502,7 @@ class _PanelRuntime:
 
 
 def create_app():
+    require_shared_ratelimit_storage()
     app = Flask(__name__)
     app.config.from_object(Config)
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024

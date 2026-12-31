@@ -73,6 +73,19 @@ def request_state(data):
     return COMPLETE
 
 
+def expects_continue(data):
+    """Tell whether the client waits for ``100 Continue`` to send the body."""
+    head, end, _ = bytes(data).partition(_HEAD_END)
+    request_line, *headers = head.split(b"\r\n")
+    if not end or not request_line.endswith(b"HTTP/1.1"):
+        return False
+    fields = (line.partition(b":") for line in headers)
+    return any(
+        name.lower() == b"expect" and value.strip().lower() == b"100-continue"
+        for name, _, value in fields
+    )
+
+
 class PanelConn(TConn):
     """Connection whose next request is collected before a thread sees it."""
 
@@ -80,6 +93,7 @@ class PanelConn(TConn):
         super().__init__(cfg, sock, client, server)
         self.received = bytearray()
         self.deadline = 0.0
+        self.continued = False
 
     def close(self, graceful=False):
         # Gunicorn lingers for up to two seconds here, on the event loop. The
@@ -137,6 +151,7 @@ class PanelWorker(ThreadWorker):
             conn.received += conn.parser.unreader.take_buffered()
         conn.sock.setblocking(False)
         conn.deadline = time.monotonic() + REQUEST_TIMEOUT
+        conn.continued = False
         if len(self.waiting) >= MAX_WAITING:
             self._drop(next(iter(self.waiting)))
         self.waiting[conn] = None
@@ -146,8 +161,15 @@ class PanelWorker(ThreadWorker):
         self._receive(conn, conn.sock)
 
     def _receive(self, conn, client):
+        if conn not in self.waiting:
+            # Dropped by an event of the same round to make room for another.
+            return
         state = request_state(conn.received)
         while state is INCOMPLETE:
+            if not conn.continued and expects_continue(conn.received):
+                conn.continued = True
+                with contextlib.suppress(OSError):
+                    client.send(b"HTTP/1.1 100 Continue\r\n\r\n")
             try:
                 data = client.recv(65536)
             except BlockingIOError:

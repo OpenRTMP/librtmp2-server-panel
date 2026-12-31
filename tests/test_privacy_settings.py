@@ -2,6 +2,7 @@
 
 import importlib
 import ipaddress
+import re
 
 import pytest
 
@@ -79,11 +80,21 @@ def test_pages_shorten_keys_but_still_copy_them(monkeypatch, app_client, display
         }
     ]
     page = application.test_client().get("/").get_data(as_text=True)
-    values = page.count(f'data-url="{KEY}"')
-    assert values == 2
-    shown = page.replace(f'data-url="{KEY}"', "")
-    assert (f"\n                    {KEY}\n" in shown) == (display == "full")
-    assert ("live_012…cdef" in shown) == (display == "short")
+    buttons = [
+        (copied, text)
+        for copied, text in re.findall(
+            r'<button[^>]*data-url="([^"]*)"[^>]*>\s*(.*?)\s*</button>', page
+        )
+        if KEY in copied
+    ]
+    assert len(buttons) == 4  # publish key, play URL, play key, statistics URL
+    shown_key = KEY if display == "full" else "live_012…cdef"
+    for copied, text in buttons:
+        assert text == copied.replace(KEY, shown_key)
+
+
+def test_keys_that_are_not_text_do_not_break_the_page(config_module):
+    assert config_module.shorten_key(7, 7) == "7…7"
 
 
 def test_the_login_log_line_shortens_the_address(monkeypatch, app_client, caplog):
