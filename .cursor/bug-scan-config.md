@@ -2,10 +2,10 @@
 
 ## SCAN_TARGET_OVERRIDE
 
-Leave empty to follow the rotating module schedule in `bug-scan-progress.md`.
-Set to a module name below to force a one-off scan of that module.
+Leave empty to follow the rotating module schedule in `bug-scan-progress.md`. Set to a module name
+below to force a one-off scan of that module.
 
-```
+```text
 SCAN_TARGET_OVERRIDE=
 ```
 
