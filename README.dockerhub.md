@@ -56,9 +56,9 @@ Mirrors: `ghcr.io/openrtmp/librtmp2-server-panel` and `quay.io/openrtmp/librtmp2
 
 ## Ports
 
-| Port | Protocol | Purpose                                   |
-| ---- | -------- | ----------------------------------------- |
-| 8000 | HTTP     | Panel UI (Gunicorn, `gthread`, 4 threads) |
+| Port | Protocol | Purpose                                  |
+| ---- | -------- | ---------------------------------------- |
+| 8000 | HTTP     | Panel UI (Gunicorn, 1 worker, 4 threads) |
 
 ## Configuration
 
@@ -74,6 +74,9 @@ Mirrors: `ghcr.io/openrtmp/librtmp2-server-panel` and `quay.io/openrtmp/librtmp2
 | `SECRET_KEY`                                | yes      | Session signing key, ≥ 32 characters                                           |
 | `REQUIRE_LOGIN`                             | no       | `True` by default; `False` requires `ALLOW_INSECURE_NO_LOGIN=1`                |
 | `RATELIMIT_STORAGE_URI`                     | no       | Rate-limit store; `redis://…` for multi-worker, `memory://` for single process |
+| `PRIVACY_MODE`                              | no       | `1` shortens IP addresses in the log and keys on the pages, unless set below   |
+| `LOG_IP`                                    | no       | Client addresses in the log: `full` (default), `24` or `16`                    |
+| `KEY_DISPLAY`                               | no       | Keys on the pages: `full` (default) or `short`                                 |
 | `PANEL_PUBLIC_URL`                          | no       | Public panel URL; drives `SESSION_COOKIE_SECURE` auto-detection                |
 | `SESSION_COOKIE_SECURE`                     | no       | Force secure cookies; set for HTTPS deployments                                |
 | `PANEL_ALLOW_INSECURE_HTTP`                 | no       | `1` permits plain-HTTP serving (default in the quickstart)                     |

@@ -40,6 +40,10 @@ services:
       - TRUSTED_PROXY_COUNT=${TRUSTED_PROXY_COUNT:-0}
       - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-}
       - TRUSTED_PROXY_CLIENT_IP_HEADER=${TRUSTED_PROXY_CLIENT_IP_HEADER:-}
+      # Data protection: shorter IP addresses in the log and keys on the pages.
+      - PRIVACY_MODE=${PRIVACY_MODE:-}
+      - LOG_IP=${LOG_IP:-}
+      - KEY_DISPLAY=${KEY_DISPLAY:-}
       # Live stats polling limits for /streams/<id>/stats.json (per minute):
       # - STATS_RATE_LIMIT_PER_IP=600
       # - STATS_RATE_LIMIT_PER_STREAM=25

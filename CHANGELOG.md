@@ -12,6 +12,21 @@ project has no fixed version; semantic-versioning guarantees only begin at a fut
 
 ## [Unreleased]
 
+### Added
+
+- `LOG_IP` shortens client addresses in the log to `100.100.100.0` or `100.100.0.0`, and
+  `KEY_DISPLAY=short` shortens the keys shown on the pages. `PRIVACY_MODE=1` turns both on.
+
+### Changed
+
+- The Docker image runs Gunicorn with its own worker class, `panel_worker.PanelWorker`. A request
+  occupies a thread only once it has arrived completely, so slow or idle connections no longer hold
+  up the panel.
+- The check that `RATELIMIT_STORAGE_URI=memory://` is only used with one worker asks Gunicorn for
+  its worker count instead of analysing its configuration files and arguments.
+- Example values from Compose files are no longer accepted as `LRTMP2_API_TOKEN`, `PASSWORD` or
+  `SECRET_KEY`.
+
 ## [0.1.20] — 2026-12-28
 
 ### Added

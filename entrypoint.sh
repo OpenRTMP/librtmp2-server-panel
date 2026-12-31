@@ -245,14 +245,14 @@ if [ "$#" -eq 0 ] || [ "${1#-}" != "$1" ] || [ "$1" = "app:app" ]; then
         # when the operator's configuration names its own application (for
         # example an auth or IP-allowlist wrapper). An uninspectable config
         # keeps the default: no application at all is worse than the default.
-        set -- gunicorn $default_bind --worker-class gthread --threads 4 --timeout 450
+        set -- gunicorn $default_bind --worker-class panel_worker.PanelWorker --threads 4 --timeout 450
     elif app_target_supplied "$@" || config_supplies_app "$@"; then
         # Gunicorn serves the first positional argument, so an application
         # target supplied by the operator (or by its config) must not be
         # preceded by the image's default one.
-        set -- gunicorn $default_bind --worker-class gthread --threads 4 --timeout 450 "$@"
+        set -- gunicorn $default_bind --worker-class panel_worker.PanelWorker --threads 4 --timeout 450 "$@"
     else
-        set -- gunicorn $default_bind --worker-class gthread --threads 4 --timeout 450 app:app "$@"
+        set -- gunicorn $default_bind --worker-class panel_worker.PanelWorker --threads 4 --timeout 450 app:app "$@"
     fi
 fi
 

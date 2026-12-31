@@ -28,7 +28,7 @@
     {% endif %}
     <p><strong>Stream Key:</strong>
         <button type="button" class="blur-text" data-url="{{ stream.publish_key }}" onclick="copyToClipboard(this)">
-            {{ stream.publish_key }}
+            {{ stream.publish_key|display_key(stream.publish_key) }}
         </button>
         <span class="copy-feedback"></span>
     </p>
@@ -38,21 +38,21 @@
     <p><strong>{{ player.name }}</strong></p>
     <p><strong>Play URL (RTMP):</strong>
         <button type="button" class="blur-text" data-url="{{ player.play_url }}" onclick="copyToClipboard(this)">
-            {{ player.play_url }}
+            {{ player.play_url|display_key(player.play_key) }}
         </button>
         <span class="copy-feedback"></span>
     </p>
     {% if player.play_url_tls %}
     <p><strong>Play URL (RTMPS):</strong>
         <button type="button" class="blur-text" data-url="{{ player.play_url_tls }}" onclick="copyToClipboard(this)">
-            {{ player.play_url_tls }}
+            {{ player.play_url_tls|display_key(player.play_key) }}
         </button>
         <span class="copy-feedback"></span>
     </p>
     {% endif %}
     <p><strong>Play Key:</strong>
         <button type="button" class="blur-text" data-url="{{ player.play_key }}" onclick="copyToClipboard(this)">
-            {{ player.play_key }}
+            {{ player.play_key|display_key(player.play_key) }}
         </button>
         <span class="copy-feedback"></span>
     </p>
@@ -61,7 +61,7 @@
     <h5 class="mt-4">Stats</h5>
     <p><strong>Stats URL:</strong>
         <button type="button" class="blur-text" data-url="{{ stream.stats_url }}" onclick="copyToClipboard(this)">
-            {{ stream.stats_url }}
+            {{ stream.stats_url|display_key(stream.stats_key) }}
         </button>
         <span class="copy-feedback"></span>
     </p>

@@ -109,12 +109,29 @@ Copy `.env.example` to `.env` for a manual setup and adjust:
 | `SECRET_KEY`                     | Flask session secret                                                                                                                                                                                                                    | Yes                              |
 | `RATELIMIT_STORAGE_URI`          | Shared Flask-Limiter backend; quickstart uses Redis                                                                                                                                                                                     | No                               |
 | `LOG_LEVEL`                      | `0`=error `1`=warn `2`=info `3`=debug (same scale as librtmp2-server) or a level name; default `2`. Info logs logins, logouts and stream/player/cluster changes; debug adds every librtmp2-server API call with its status and duration | No                               |
+| `PRIVACY_MODE`                   | Data protection preset: IP addresses in the log end in `.0` (`LOG_IP=24`) and keys are shown shortened (`KEY_DISPLAY=short`); default off. The two settings below take precedence                                                       | No                               |
+| `LOG_IP`                         | Client addresses in the log: `full` (default), `24` for `100.100.100.0` or `16` for `100.100.0.0`; IPv6 is cut to `/48` or `/32`                                                                                                        | No                               |
+| `KEY_DISPLAY`                    | Keys on the pages: `full` (default) or `short`, for example `live_012…cdef`. The copy buttons still copy the full key                                                                                                                   | No                               |
 | `PANEL_PUBLIC_URL`               | Public panel URL, used for secure-cookie detection                                                                                                                                                                                      | No                               |
 | `SESSION_COOKIE_SECURE`          | Force secure cookies when served over HTTPS                                                                                                                                                                                             | No                               |
 | `PANEL_ALLOW_INSECURE_HTTP`      | Allow the session cookie without `Secure` when no HTTPS URL/proxy is configured; only for local HTTP setups                                                                                                                             | No                               |
 | `TRUSTED_PROXY_COUNT`            | Trusted value count used independently for `X-Forwarded-For` and `X-Forwarded-Proto`; default `0` ignores both                                                                                                                          | No                               |
 | `TRUSTED_PROXY_IPS`              | Comma-separated proxy IPs/CIDR ranges trusted for rate-limit client IP selection                                                                                                                                                        | When `TRUSTED_PROXY_COUNT > 0`   |
 | `TRUSTED_PROXY_CLIENT_IP_HEADER` | Header the edge proxy overwrites with the client IP (e.g. `X-Real-IP`); only used for rate-limit keys when set                                                                                                                          | No                               |
+
+### Exposing the panel directly
+
+The Docker image can be reached without a reverse proxy in front. It runs one Gunicorn worker
+(`panel_worker.PanelWorker`) with four threads, and a request only occupies a thread once it has
+arrived completely; a client has 15 seconds for that. When you start Gunicorn yourself, use the same
+worker class:
+
+```bash
+gunicorn --workers 1 --worker-class panel_worker.PanelWorker --threads 4 --timeout 450 app:app
+```
+
+The panel itself serves plain HTTP. Put an HTTPS proxy in front when it is reachable from the
+internet, so that the password is not sent in clear text.
 
 ### Reverse proxy deployments
 

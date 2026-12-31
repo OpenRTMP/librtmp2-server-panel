@@ -15,7 +15,7 @@ ARG APP_VERSION=""
 WORKDIR /app
 
 COPY --from=builder /install /usr/local
-COPY app.py config.py lrtmp2_client.py session_store.py ./
+COPY app.py config.py lrtmp2_client.py panel_worker.py session_store.py ./
 COPY VERSION ./
 COPY templates templates/
 COPY static static/
