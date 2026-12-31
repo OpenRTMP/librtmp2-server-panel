@@ -43,6 +43,28 @@ BODY_TOO_LARGE = "413 Content Too Large"
 HEAD_TOO_LARGE = "431 Request Header Fields Too Large"
 
 
+def _body_length(head):
+    """Return the declared body length and, if there is one, the final state.
+
+    The state is set when the headers alone already decide about the request.
+    """
+    length = 0
+    for line in head.split(b"\r\n")[1:]:
+        name, _, value = line.partition(b":")
+        name = name.lower()
+        if name == b"transfer-encoding":
+            return 0, LENGTH_REQUIRED
+        if name == b"content-length":
+            value = value.strip()
+            if not value.isdigit():
+                return 0, COMPLETE
+            value = value.lstrip(b"0") or b"0"
+            if len(value) > 9 or int(value) > MAX_BODY_BYTES:
+                return 0, BODY_TOO_LARGE
+            length = max(length, int(value))
+    return length, None
+
+
 def request_state(data):
     """Tell whether ``data`` holds a complete request, or why it is refused.
 
@@ -54,20 +76,9 @@ def request_state(data):
         return HEAD_TOO_LARGE
     if head_end < 0:
         return INCOMPLETE
-    length = 0
-    for line in bytes(data[:head_end]).split(b"\r\n")[1:]:
-        name, _, value = line.partition(b":")
-        name = name.lower()
-        if name == b"transfer-encoding":
-            return LENGTH_REQUIRED
-        if name == b"content-length":
-            value = value.strip()
-            if not value.isdigit():
-                return COMPLETE
-            value = value.lstrip(b"0") or b"0"
-            if len(value) > 9 or int(value) > MAX_BODY_BYTES:
-                return BODY_TOO_LARGE
-            length = max(length, int(value))
+    length, state = _body_length(bytes(data[:head_end]))
+    if state is not None:
+        return state
     if len(data) < head_end + len(_HEAD_END) + length:
         return INCOMPLETE
     return COMPLETE
