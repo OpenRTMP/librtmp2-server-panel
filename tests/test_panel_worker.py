@@ -39,6 +39,8 @@ def test_request_state():
         (b"Transfer-Encoding: chunked\r\n", panel_worker.LENGTH_REQUIRED),
         (b"Content-Length: 70000\r\n", panel_worker.BODY_TOO_LARGE),
         (b"Content-Length: " + b"9" * 5000 + b"\r\n", panel_worker.BODY_TOO_LARGE),
+        (b"Content-Length: " + b"0" * 5000 + b"\r\n", panel_worker.COMPLETE),
+        (b"Content-Length: 0000000042\r\n", panel_worker.INCOMPLETE),
         # Gunicorn rejects these itself, without reading a body.
         (b"Content-Length: -1\r\n", panel_worker.COMPLETE),
         (b"X: " + b"a" * 70000 + b"\r\n", panel_worker.HEAD_TOO_LARGE),

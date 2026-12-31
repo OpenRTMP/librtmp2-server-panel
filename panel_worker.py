@@ -64,6 +64,7 @@ def request_state(data):
             value = value.strip()
             if not value.isdigit():
                 return COMPLETE
+            value = value.lstrip(b"0") or b"0"
             if len(value) > 9 or int(value) > MAX_BODY_BYTES:
                 return BODY_TOO_LARGE
             length = max(length, int(value))
